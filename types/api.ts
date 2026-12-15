@@ -65,6 +65,23 @@ export type WorkItemHistory = {
   createdAt: string;
 };
 
+export type TemplateVariableMode = "dynamic" | "custom";
+
+export type TemplateVariableSource =
+  | "worker.full_name"
+  | "project.name"
+  | "department.name"
+  | "work_item.title"
+  | "work_item.priority"
+  | "work_item.status"
+  | "work_item.due_at";
+
+export type TemplateVariableConfig = {
+  mode: TemplateVariableMode;
+  source?: TemplateVariableSource | null;
+  custom_value?: string | null;
+};
+
 export type MessageTemplate = {
   id: string;
   organizationId: string;
@@ -72,7 +89,7 @@ export type MessageTemplate = {
   name: string;
   channel: string;
   body: string;
-  variableSchema: Record<string, string>;
+  variableSchema: Record<string, TemplateVariableConfig>;
   providerTemplateName: string | null;
   providerTemplateLanguage: string | null;
   status: string;
@@ -94,6 +111,8 @@ export type Schedule = {
   nextRunAtUtc: string | null;
   createdAt: string;
   updatedAt: string;
+  workerIds: string[];
+  workItemIds: string[];
 };
 
 export type CommunicationJob = {
