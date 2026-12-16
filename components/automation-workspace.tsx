@@ -108,6 +108,138 @@ function variableRows(
   }));
 }
 
+type MultiSelectOption = {
+  id: string;
+  label: string;
+};
+
+type MultiSelectDropdownProps = {
+  label: string;
+  options: MultiSelectOption[];
+  selectedIds: string[];
+  onChange: (ids: string[]) => void;
+  placeholder?: string;
+  disabled?: boolean;
+};
+
+
+function MultiSelectDropdown({
+  label,
+  options,
+  selectedIds,
+  onChange,
+  placeholder = "Select options",
+  disabled = false,
+}: MultiSelectDropdownProps) {
+  const [isOpen, setIsOpen] = useState(false);
+
+  const selectedLabels = options
+    .filter((option) => selectedIds.includes(option.id))
+    .map((option) => option.label);
+
+  function toggleOption(id: string) {
+    onChange(
+      selectedIds.includes(id)
+        ? selectedIds.filter((selectedId) => selectedId !== id)
+        : [...selectedIds, id],
+    );
+  }
+
+  return (
+    <label className="relative block">
+      {label}
+
+      <button
+        type="button"
+        disabled={disabled}
+        aria-expanded={isOpen}
+        onClick={() => setIsOpen((open) => !open)}
+        style={{
+          display: "flex",
+          width: "100%",
+          minHeight: "42px",
+          alignItems: "center",
+          justifyContent: "space-between",
+          marginTop: "6px",
+          padding: "8px 12px",
+          border: "1px solid #d5e0dc",
+          borderRadius: "8px",
+          backgroundColor: "#ffffff",
+          color: "#263238",
+          fontSize: "14px",
+          fontWeight: 400,
+          fontFamily: "inherit",
+          textAlign: "left",
+          boxShadow: "none",
+          cursor: disabled ? "not-allowed" : "pointer",
+          opacity: disabled ? 0.5 : 1,
+        }}
+      >
+        <span className="min-w-0 truncate">
+          {selectedLabels.length
+            ? selectedLabels.join(", ")
+            : placeholder}
+        </span>
+
+        <span className="ml-2 shrink-0">
+          {isOpen ? "▲" : "▼"}
+        </span>
+      </button>
+
+      {isOpen && !disabled && (
+        <>
+          <button
+            type="button"
+            aria-label="Close dropdown"
+            className="fixed inset-0 z-10 cursor-default"
+            onClick={() => setIsOpen(false)}
+          />
+
+          <div className="absolute left-0 right-0 top-full z-20 mt-1 max-h-60 overflow-y-auto rounded-md border border-border bg-background p-1 shadow-lg">
+            {options.length === 0 ? (
+              <p className="px-3 py-2 text-sm text-muted-foreground">
+                No options available
+              </p>
+            ) : (
+              
+<div className="flex flex-col gap-1">
+  {options.map((option) => {
+    const checked = selectedIds.includes(option.id);
+
+    return (
+      <button
+        key={option.id}
+        type="button"
+        onClick={() => toggleOption(option.id)}
+        style={{
+          display: "block",
+          width: "100%",
+          padding: "10px 12px",
+          textAlign: "left",
+          fontSize: "14px",
+          fontWeight: checked ? 500 : 400,
+          borderRadius: "6px",
+          border: "none",
+          backgroundColor: checked ? "#2563eb" : "#ffffff",
+          color: checked ? "#ffffff" : "#263238",
+          cursor: "pointer",
+        }}
+      >
+        {option.label}
+      </button>
+    );
+  })}
+</div>
+
+            )}
+          </div>
+        </>
+      )}
+    </label>
+  );
+}
+
+
 export function AutomationWorkspace({ user }: Props) {
   const [projects, setProjects] = useState<Project[]>([]);
   const [projectId, setProjectId] = useState("");
@@ -1057,66 +1189,65 @@ export function AutomationWorkspace({ user }: Props) {
               </select>
             </label>
 
-            <label>
-              Owner (select multiple workers)
-              <select
-                multiple
-                value={scheduleDraft.workerIds}
-                onChange={(event) => {
-                  const workerIds = Array.from(
-                    event.target.selectedOptions,
-                    (option) => option.value,
-                  );
+            <MultiSelectDropdown
+              label="Owner"
+              placeholder="Select workers"
+              selectedIds={scheduleDraft.workerIds}
+              options={workers.map((worker) => ({
+                id: worker.id,
+                label: `${worker.fullName} — ${worker.phoneNumber}`,
+              }))}
+              onChange={(workerIds) => {
+                const eligibleWorkItemIds = new Set(
+                  workItems
+                    .filter(
+                      (workItem) =>
+                        workItem.workerId &&
+                        workerIds.includes(workItem.workerId),
+                    )
+                    .map((workItem) => workItem.id),
+                );
 
-                  setScheduleDraft({
-                    ...scheduleDraft,
-                    workerIds,
-                    workItemIds: scheduleDraft.workItemIds.filter((itemId) =>
-                      workItems.some(
-                        (item) =>
-                          item.id === itemId &&
-                          item.workerId !== null &&
-                          workerIds.includes(item.workerId),
-                      ),
-                    ),
-                  });
-                }}
-                required
-              >
-                {workers.map((worker) => (
-                  <option key={worker.id} value={worker.id}>
-                    {worker.fullName} — {worker.phoneNumber}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Work Items (select multiple)
-              <select
-                multiple
-                value={scheduleDraft.workItemIds}
-                onChange={(event) =>
-                  setScheduleDraft({
-                    ...scheduleDraft,
-                    workItemIds: Array.from(
-                      event.target.selectedOptions,
-                      (option) => option.value,
-                    ),
-                  })
+                setScheduleDraft((current) => ({
+                  ...current,
+                  workerIds,
+                  workItemIds: current.workItemIds.filter((id) =>
+                    eligibleWorkItemIds.has(id),
+                  ),
+                }));
+              }}
+            />
+
+            <div>
+              <MultiSelectDropdown
+                label="Work items"
+                placeholder={
+                  scheduleDraft.workerIds.length === 0
+                    ? "Select workers first"
+                    : selectableWorkItems.length === 0
+                      ? "No work items available"
+                      : "Select work items"
                 }
-                disabled={!scheduleDraft.workerIds.length}
-                required
-              >
-                {selectableWorkItems.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.title} — {item.priority} — {item.status}
-                  </option>
-                ))}
-              </select>
-              <small>
-                Only work items assigned to the selected workers are displayed.
+                selectedIds={scheduleDraft.workItemIds}
+                options={selectableWorkItems.map((workItem) => ({
+                  id: workItem.id,
+                  label: `${workItem.title} — ${workItem.priority} · ${workItem.status}`,
+                }))}
+                disabled={scheduleDraft.workerIds.length === 0}
+                onChange={(workItemIds) =>
+                  setScheduleDraft((current) => ({
+                    ...current,
+                    workItemIds,
+                  }))
+                }
+              />
+
+              <small className="mt-1 block">
+                Only work items assigned to the selected workers are available.
+                Select at least one work item.
               </small>
-            </label>
+            </div>
+
             <label>
               Template
               <select
